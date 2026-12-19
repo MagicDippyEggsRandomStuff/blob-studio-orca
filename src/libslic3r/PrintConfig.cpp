@@ -425,6 +425,13 @@ static t_config_enum_values s_keys_map_WallInfillOrder {
 CONFIG_OPTION_ENUM_DEFINE_STATIC_MAPS(WallInfillOrder)
 
 //BBS
+static t_config_enum_values s_keys_map_BlobFill {
+    { "shell", int(BlobFill::Shell) },
+    { "rings", int(BlobFill::Rings) },
+    { "solid", int(BlobFill::Solid) },
+};
+CONFIG_OPTION_ENUM_DEFINE_STATIC_MAPS(BlobFill)
+
 static t_config_enum_values s_keys_map_WallSequence {
     { "inner wall/outer wall",     int(WallSequence::InnerOuter) },
     { "outer wall/inner wall",     int(WallSequence::OuterInner) },
@@ -1756,6 +1763,102 @@ void PrintConfigDef::init_fff_params()
 
     // Maximum extruder temperature, bumped to 1500 to support printing of glass.
     const int max_temp = 1500;
+
+    // ---- Blob Studio: blob printing ----
+    // Every object is printed as blobs: each dot of plastic is extruded in place
+    // while the nozzle rises, then the nozzle lifts and moves to the next one.
+    auto blob_float = [this](const char *key, const char *label, const char *tooltip, const char *sidetext,
+                             double min, double max, double value) {
+        ConfigOptionDef *d = this->add(key, coFloat);
+        d->label    = label;
+        d->category = L("Blobs");
+        d->tooltip  = tooltip;
+        d->sidetext = sidetext;
+        d->min      = min;
+        d->max      = max;
+        d->mode     = comSimple;
+        d->set_default_value(new ConfigOptionFloat(value));
+        return d;
+    };
+    auto blob_int = [this](const char *key, const char *label, const char *tooltip, const char *sidetext,
+                           int min, int max, int value) {
+        ConfigOptionDef *d = this->add(key, coInt);
+        d->label    = label;
+        d->category = L("Blobs");
+        d->tooltip  = tooltip;
+        d->sidetext = sidetext;
+        d->min      = min;
+        d->max      = max;
+        d->mode     = comSimple;
+        d->set_default_value(new ConfigOptionInt(value));
+        return d;
+    };
+
+    blob_float("blob_layer_height", L("Layer height"), L("Height of one row of blobs."), L("mm"), 0.4, 4, 1.6);
+    blob_float("blob_width", L("Blob width"), L("How wide each blob is."), L("mm"), 0.8, 8, 3.0);
+    blob_float("blob_spacing", L("Spacing"),
+               L("Distance between blob centres. Less than the width so blobs fuse; more than the width leaves "
+                 "gaps (lacy look)."), L("mm"), 0.5, 10, 2.6);
+    blob_float("blob_fullness", L("Blob fullness"),
+               L("Blob volume as a fraction of a width x layer-height cylinder. Lower if the nozzle ploughs "
+                 "through blobs; raise if there are gaps."), "", 0.2, 1.5, 0.8);
+
+    def = this->add("blob_size_formula", coString);
+    def->label    = L("Blob size formula");
+    def->category = L("Blobs");
+    def->tooltip  = L("Multiplier for each blob's amount of plastic. Variables: theta (angle around the object), "
+                      "t (0 at the bottom, 1 at the top), z, n (layer), R, H and rnd (random 0..1). "
+                      "e.g. 1.4 - 0.8*t, or 0.6 + 0.8*rnd");
+    def->mode     = comSimple;
+    def->set_default_value(new ConfigOptionString("1"));
+
+    blob_float("blob_size_jitter", L("Random size"), L("Make each blob up to this much bigger or smaller at random."),
+               "%", 0, 80, 0);
+    blob_float("blob_position_jitter", L("Random position"), L("Move each blob up to this far at random."), L("mm"),
+               0, 2, 0);
+
+    def = this->add("blob_stagger", coBool);
+    def->label    = L("Brick stagger");
+    def->category = L("Blobs");
+    def->tooltip  = L("Shift every other layer by half a blob, like brickwork.");
+    def->mode     = comSimple;
+    def->set_default_value(new ConfigOptionBool(true));
+
+    blob_float("blob_spike_height", L("Spike height"),
+               L("Pull a pointy tip up out of each blob as the nozzle lifts. 0 = round."), L("mm"), 0, 3, 0);
+    blob_float("blob_spike_plastic", L("Spike plastic"), L("Share of each blob's plastic used for the tip."), "%",
+               0, 50, 10);
+
+    def = this->add("blob_fill", coEnum);
+    def->label    = L("Fill");
+    def->category = L("Blobs");
+    def->tooltip  = L("Shell: blobs only along the outline (hollow). Shell + inner rings: a band of blobs inside "
+                      "the outline. Solid: the whole inside filled with blobs.");
+    def->enum_keys_map = &ConfigOptionEnum<BlobFill>::get_enum_values();
+    def->enum_values  = {"shell", "rings", "solid"};
+    def->enum_labels  = {L("Shell (hollow)"), L("Shell + inner rings"), L("Solid")};
+    def->mode     = comSimple;
+    def->set_default_value(new ConfigOptionEnum<BlobFill>(BlobFill::Shell));
+
+    blob_int("blob_inner_rings", L("Inner rings"), L("Rings of blobs inside the outline, for 'Shell + inner rings'."),
+             "", 1, 20, 1);
+    blob_int("blob_floor_layers", L("Solid floor layers"), L("Bottom layers filled with blobs (a base for vases)."),
+             "", 0, 20, 1);
+    blob_float("blob_extrusion_rate", L("Extrusion rate"),
+               L("How fast plastic is pushed out. Lower if the extruder clicks."), L(u8"mm³/s"), 0.5, 25, 5);
+    blob_float("blob_rise", L("Rise while extruding"),
+               L("How much of the layer height the nozzle rises while a blob comes out."), "%", 0, 100, 50);
+    blob_int("blob_pause", L("Pause after blob"), L("Wait this long after each blob before lifting."), L("ms"),
+             0, 2000, 150);
+    blob_float("blob_lift", L("Lift between blobs"),
+               L("How far above the printed blobs the nozzle moves between blobs."), L("mm"), 0.5, 10, 2);
+    blob_float("blob_travel_speed", L("Travel speed"), L("Speed of the moves between blobs."), L("mm/s"), 10, 500, 100);
+    blob_float("blob_z_speed", L("Z speed"), L("Speed of the moves down to and up from each blob."), L("mm/s"),
+               2, 30, 10);
+    blob_float("blob_overhang_warning", L("Overhang warning"),
+               L("Blobs further than this share of a blob width from any blob in the layer below are shown as "
+                 "overhangs (unsupported)."), "%", 20, 150, 60);
+    blob_int("blob_seed", L("Random seed"), L("Change it for a different random pattern."), "", 0, 99999, 1);
 
     def = this->add("reduce_crossing_wall", coBool);
     def->label = L("Avoid crossing walls");

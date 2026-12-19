@@ -424,6 +424,8 @@ public:
     std::vector<groupedVolumeSlices>& firstLayerObjGroupsMod() { return firstLayerObjSliceByGroups; }
 
     bool                         has_brim() const       {
+        // Blob Studio: a brim would be printed as lines; blob prints stand on their blobs.
+        return false;
         return ((this->config().brim_type != btNoBrim && this->config().brim_width.value > 0.) || this->config().brim_type == btAutoBrim
             || (this->config().brim_type == btPainted && !this->model_object()->brim_points.empty()))
             && ! this->has_raft();
@@ -585,6 +587,8 @@ public:
 
 private:
     void make_perimeters();
+    // Blob Studio: fill the layers with blobs instead of walls and infill (Blob/BlobPrint.cpp).
+    void make_blobs();
     void prepare_infill();
     void infill();
     void ironing();

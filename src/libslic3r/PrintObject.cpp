@@ -546,6 +546,11 @@ void PrintObject::make_perimeters()
     if (! this->set_started(posPerimeters))
         return;
 
+    // Blob Studio prints every object as blobs: no walls, infill or support.
+    this->make_blobs();
+    this->set_done(posPerimeters);
+    return;
+
     m_print->set_status(15, L("Generating walls"));
     BOOST_LOG_TRIVIAL(info) << "Generating walls..." << log_memory_info();
 
@@ -648,6 +653,9 @@ void PrintObject::prepare_infill()
 {
     if (! this->set_started(posPrepareInfill))
         return;
+    // Blob Studio: no infill, the blobs are made with the walls.
+    this->set_done(posPrepareInfill);
+    return;
     m_print->set_status(25, L("Generating infill regions"));
     if (m_typed_slices) {
         // To improve robustness of detect_surfaces_type() when reslicing (working with typed slices), see GH issue #7442.
@@ -838,6 +846,9 @@ void PrintObject::infill()
     this->prepare_infill();
 
     if (this->set_started(posInfill)) {
+        // Blob Studio: no infill.
+        this->set_done(posInfill);
+        return;
         m_print->set_status(35, L("Generating infill toolpath"));
 
         BOOST_LOG_TRIVIAL(debug) << "Filling layers in parallel - start";
@@ -862,6 +873,9 @@ void PrintObject::infill()
 void PrintObject::ironing()
 {
     if (this->set_started(posIroning)) {
+        // Blob Studio: no ironing.
+        this->set_done(posIroning);
+        return;
         BOOST_LOG_TRIVIAL(debug) << "Ironing in parallel - start";
         tbb::parallel_for(
             // Ironing starting with layer 0 to support ironing all surfaces.
@@ -990,6 +1004,9 @@ void PrintObject::generate_support_material(bool with_belt_brim)
 {
     if (this->set_started(posSupportMaterial)) {
         this->clear_support_layers();
+        // Blob Studio: blobs have no support.
+        this->set_done(posSupportMaterial);
+        return;
 
         if(!has_support() && !m_print->get_no_check_flag()) {
             // BBS: pop a warning if objects have significant amount of overhangs but support material is not enabled
@@ -1085,6 +1102,9 @@ void PrintObject::estimate_curled_extrusions()
 void PrintObject::simplify_extrusion_path()
 {
     if (this->set_started(posSimplifyPath)) {
+        // Blob Studio: each blob is a single point, nothing to simplify.
+        this->set_done(posSimplifyPath);
+        return;
         m_print->set_status(75, L("Optimizing toolpath"));
         BOOST_LOG_TRIVIAL(debug) << "Simplify extrusion path of object in parallel - start";
         //BBS: infill and walls

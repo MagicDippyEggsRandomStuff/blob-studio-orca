@@ -279,6 +279,13 @@ enum class ArcFittingMode {
     SparseInfill,
 };
 
+// Blob Studio: which blobs go inside the outline
+enum class BlobFill {
+    Shell,
+    Rings,
+    Solid,
+};
+
 // BBS
 enum class WallSequence {
     InnerOuter,
@@ -938,6 +945,7 @@ CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(SurfaceFillOrder)
 CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(InfillStrategy)
 CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(AdaptiveInfillMode)
 CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(AdaptiveInfillGradient)
+CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(BlobFill)
 
 #undef CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS
 
@@ -1401,6 +1409,29 @@ protected: \
 // This object is mapped to Perl as Slic3r::Config::PrintObject.
 PRINT_CONFIG_CLASS_DEFINE(
     PrintObjectConfig,
+
+    // Blob Studio: blob printing
+    ((ConfigOptionFloat,               blob_layer_height))
+    ((ConfigOptionFloat,               blob_width))
+    ((ConfigOptionFloat,               blob_spacing))
+    ((ConfigOptionFloat,               blob_fullness))
+    ((ConfigOptionString,              blob_size_formula))
+    ((ConfigOptionFloat,               blob_size_jitter))
+    ((ConfigOptionFloat,               blob_position_jitter))
+    ((ConfigOptionBool,                blob_stagger))
+    ((ConfigOptionFloat,               blob_spike_height))
+    ((ConfigOptionFloat,               blob_spike_plastic))
+    ((ConfigOptionEnum<BlobFill>,      blob_fill))
+    ((ConfigOptionInt,                 blob_inner_rings))
+    ((ConfigOptionInt,                 blob_floor_layers))
+    ((ConfigOptionFloat,               blob_extrusion_rate))
+    ((ConfigOptionFloat,               blob_rise))
+    ((ConfigOptionInt,                 blob_pause))
+    ((ConfigOptionFloat,               blob_lift))
+    ((ConfigOptionFloat,               blob_travel_speed))
+    ((ConfigOptionFloat,               blob_z_speed))
+    ((ConfigOptionFloat,               blob_overhang_warning))
+    ((ConfigOptionInt,                 blob_seed))
 
     ((ConfigOptionFloat,               brim_object_gap))
     ((ConfigOptionFloat,               brim_flow_ratio))

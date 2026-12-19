@@ -1218,6 +1218,28 @@ bool Preset::has_cali_lines(PresetBundle* preset_bundle)
 }
 
 static std::vector<std::string> s_Preset_print_options{
+    // Blob Studio
+    "blob_layer_height",
+    "blob_width",
+    "blob_spacing",
+    "blob_fullness",
+    "blob_size_formula",
+    "blob_size_jitter",
+    "blob_position_jitter",
+    "blob_stagger",
+    "blob_spike_height",
+    "blob_spike_plastic",
+    "blob_fill",
+    "blob_inner_rings",
+    "blob_floor_layers",
+    "blob_extrusion_rate",
+    "blob_rise",
+    "blob_pause",
+    "blob_lift",
+    "blob_travel_speed",
+    "blob_z_speed",
+    "blob_overhang_warning",
+    "blob_seed",
     "layer_height",
     "initial_layer_print_height",
     "wall_loops",

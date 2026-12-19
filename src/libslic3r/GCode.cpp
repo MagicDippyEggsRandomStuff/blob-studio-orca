@@ -9097,6 +9097,13 @@ static bool is_outer_wall(const ExtrusionEntity &wall)
 std::string GCode::extrude_perimeters(const Print &print, const std::vector<ObjectByExtruder::Island::Region> &by_region, bool is_first_layer, bool is_infill_first, bool unsupported_loops_only)
 {
     std::string gcode;
+    // Blob Studio: the walls are blobs, printed in one pass in the planner's order.
+    if (!is_infill_first && !unsupported_loops_only) {
+        for (const ObjectByExtruder::Island::Region &region : by_region)
+            for (const ExtrusionEntity *ee : region.perimeters)
+                gcode += this->extrude_blobs(*ee);
+    }
+    return gcode;
     for (const ObjectByExtruder::Island::Region &region : by_region)
         if (! region.perimeters.empty()) {
             m_config.apply(print.get_print_region(&region - &by_region.front()).config());
@@ -9155,6 +9162,113 @@ std::string GCode::extrude_perimeters(const Print &print, const std::vector<Obje
                     wipe_support->append(*ee);
             }
         }
+    return gcode;
+}
+
+// Blob Studio: a blob is extruded in place. The nozzle comes down over the
+// blob's centre, pushes the plastic out while rising (and optionally pulls a
+// spike up out of it), retracts, waits, and lifts clear of everything printed
+// before it travels on. Every sideways move happens above the top of the print.
+std::string GCode::extrude_blobs(const ExtrusionEntity &entity)
+{
+    std::string gcode;
+    if (const auto *coll = dynamic_cast<const ExtrusionEntityCollection *>(&entity)) {
+        for (const ExtrusionEntity *ee : coll->entities)
+            gcode += this->extrude_blobs(*ee);
+    } else if (const auto *path = dynamic_cast<const ExtrusionPath *>(&entity)) {
+        gcode += this->extrude_blob(*path);
+    }
+    return gcode;
+}
+
+std::string GCode::extrude_blob(const ExtrusionPath &path)
+{
+    if (m_layer == nullptr || m_layer->object() == nullptr || path.polyline.points.empty() || path.mm3_per_mm <= 0.)
+        return {};
+    const PrintObjectConfig &cfg = m_layer->object()->config();
+    const double h         = m_layer->height;
+    const double top       = m_layer->print_z + m_config.z_offset.value;
+    const double rise      = h * cfg.blob_rise.value / 100.;
+    const double tip       = cfg.blob_spike_height.value;
+    const double tip_share = tip > 0. ? cfg.blob_spike_plastic.value / 100. : 0.;
+    const double safe      = top + tip + cfg.blob_lift.value;
+    const double flow      = std::max(cfg.blob_extrusion_rate.value, 0.1);  // mm³/s
+    const double z_feed    = cfg.blob_z_speed.value * 60.;
+    const double xy_feed   = cfg.blob_travel_speed.value * 60.;
+    const double volume    = path.mm3_per_mm;                               // the blob's plastic, mm³
+    const bool   hp        = m_writer.high_precision();
+    const Vec2f  plate     = m_writer.get_xy_offset();
+    const Vec2d  xy        = this->point_to_gcode(path.polyline.points.front().to_point());
+
+    std::string gcode;
+    auto move_z = [&](double z, const char *comment) {
+        GCodeG1Formatter w(hp);
+        w.emit_z(z);
+        w.emit_f(z_feed);
+        w.emit_comment(GCodeWriter::full_gcode_comment, comment);
+        gcode += w.string();
+        Vec3d pos = m_writer.get_position();
+        pos.z()   = z;
+        m_writer.set_position(pos);
+    };
+
+    // Up clear of the print, over to the blob, down to its bottom.
+    if (m_writer.get_position().z() < safe - EPSILON)
+        move_z(safe, "lift over the print");
+    {
+        GCodeG1Formatter w(hp);
+        w.emit_xy(Vec2d(xy.x() - plate.x(), xy.y() - plate.y()));
+        w.emit_f(xy_feed);
+        w.emit_comment(GCodeWriter::full_gcode_comment, "to blob");
+        gcode += w.string();
+        m_writer.set_position(Vec3d(xy.x(), xy.y(), m_writer.get_position().z()));
+        m_writer.set_current_position_clear(true);
+    }
+    move_z(top - rise, "down to blob");
+
+    // Tags for the preview: the blob shows as a column as wide as the blob.
+    char buf[64];
+    if (path.role() != m_last_processor_extrusion_role) {
+        m_last_processor_extrusion_role = path.role();
+        sprintf(buf, ";%s%s\n", GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Role, m_writer.is_bbl_printers()).c_str(),
+                ExtrusionEntity::role_to_string(path.role()).c_str());
+        gcode += buf;
+    }
+    if (m_last_width != path.width) {
+        m_last_width = path.width;
+        sprintf(buf, ";%s%g\n", GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Width, m_writer.is_bbl_printers()).c_str(), m_last_width);
+        gcode += buf;
+    }
+    if (std::abs(m_last_height - path.width) > EPSILON) {
+        m_last_height = path.width;
+        sprintf(buf, ";%s%g\n", GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Height, m_writer.is_bbl_printers()).c_str(), m_last_height);
+        gcode += buf;
+    }
+    m_last_extrusion_role = path.role();
+
+    gcode += m_writer.unretract();
+    const double e_per_mm3 = m_writer.filament()->e_per_mm3();
+    const double body      = volume * (1. - tip_share);
+    const double t_body    = body / flow;
+    if (rise > EPSILON) {
+        gcode += m_writer.set_speed(std::max(rise / t_body * 60., 1.));
+        gcode += m_writer.extrude_to_xyz(Vec3d(xy.x(), xy.y(), top), body * e_per_mm3, "blob");
+    } else {
+        // Standing still: the feed rate is the filament's own speed.
+        const double e = body * e_per_mm3;
+        gcode += m_writer.set_speed(std::max(e / t_body * 60., 1.));
+        gcode += m_writer.extrude_to_xyz(Vec3d(xy.x(), xy.y(), top), e, "blob");
+    }
+    if (tip_share > 0.) {
+        const double spike = volume * tip_share;
+        gcode += m_writer.set_speed(std::max(tip / (spike / flow) * 60., 1.));
+        gcode += m_writer.extrude_to_xyz(Vec3d(xy.x(), xy.y(), top + tip), spike * e_per_mm3, "spike");
+    }
+    gcode += m_writer.retract();
+    if (cfg.blob_pause.value > 0)
+        gcode += "G4 P" + std::to_string(cfg.blob_pause.value) + "\n";
+    move_z(safe, "lift off blob");
+    this->set_last_pos(path.polyline.points.front().to_point());
     return gcode;
 }
 

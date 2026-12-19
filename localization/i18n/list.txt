@@ -89,6 +89,7 @@ src/slic3r/GUI/GUI.cpp
 src/slic3r/GUI/GUI_App.cpp
 src/slic3r/GUI/GUI_AuxiliaryList.cpp
 src/slic3r/GUI/GUI_Init.cpp
+src/slic3r/GUI/BlobShapeDialog.cpp
 src/slic3r/GUI/GUI_Factories.cpp
 src/slic3r/GUI/GUI_ObjectList.cpp
 src/slic3r/GUI/GUI_ObjectSettings.cpp
@@ -270,6 +271,7 @@ src/libslic3r/Print.cpp
 src/libslic3r/BeltPurge.cpp
 src/libslic3r/AppConfig.cpp
 src/libslic3r/PrintBase.cpp
+src/libslic3r/Blob/BlobPrint.cpp
 src/libslic3r/PrintConfig.cpp
 src/libslic3r/PublishSettings.cpp
 src/libslic3r/Zipper.cpp

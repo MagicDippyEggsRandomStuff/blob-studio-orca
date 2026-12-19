@@ -114,7 +114,9 @@ SlicingParameters SlicingParameters::create_from_config(
 
     SlicingParameters params;
 
-    params.layer_height               = object_config.layer_height.value;
+    // Blob Studio: every layer, the first included, is one row of blobs.
+    initial_layer_print_height        = object_config.blob_layer_height.value;
+    params.layer_height               = object_config.blob_layer_height.value;
     params.first_print_layer_height   = initial_layer_print_height;
     params.first_object_layer_height  = initial_layer_print_height;
     params.object_print_z_min         = 0.0;

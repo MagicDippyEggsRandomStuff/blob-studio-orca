@@ -855,6 +855,8 @@ std::vector<ObjectID> Print::print_object_ids() const
 
 bool Print::has_infinite_skirt() const
 {
+    // Blob Studio: no skirt, it would be printed as lines.
+    return false;
     // Belt printer: no skirt support.
     if (m_config.belt_printer.value)
         return false;
@@ -866,6 +868,8 @@ bool Print::has_infinite_skirt() const
 
 bool Print::has_skirt() const
 {
+    // Blob Studio: no skirt, it would be printed as lines.
+    return false;
     // Belt printer: no skirt support.
     if (m_config.belt_printer.value)
         return false;
@@ -4366,6 +4370,8 @@ std::string Print::export_gcode(const std::string& path_template, GCodeProcessor
 
 void Print::_make_skirt()
 {
+    // Blob Studio: no skirt.
+    return;
     // Belt printer: skirt is not compatible.
     if (m_config.belt_printer.value)
         return;
@@ -5576,6 +5582,9 @@ int Print::get_config_index(int filament_id, int layer_id, const std::vector<std
 // Wipe tower support.
 bool Print::has_wipe_tower() const
 {
+    // Blob Studio: no wipe tower, it would be printed as lines. A filament
+    // change happens between blobs, with the printer's own purge.
+    return false;
     // Belt printers never get the classic wipe tower: its G-code is generated
     // directly in machine XY coordinates and bypasses the belt rotation
     // transform. Purging is routed into the belt purge prism instead
