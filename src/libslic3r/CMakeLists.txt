@@ -86,6 +86,14 @@ set(lisbslic3r_sources
     BoundingBox.hpp
     BridgeDetector.cpp
     BridgeDetector.hpp
+    Blob/BlobExpr.cpp
+    Blob/BlobExpr.hpp
+    Blob/BlobPlanner.cpp
+    Blob/BlobPlanner.hpp
+    Blob/BlobPrint.cpp
+    Blob/BlobPrint.hpp
+    Blob/BlobShape.cpp
+    Blob/BlobShape.hpp
     BeltBrim.cpp
     BeltBrim.hpp
     BeltGCode.cpp
