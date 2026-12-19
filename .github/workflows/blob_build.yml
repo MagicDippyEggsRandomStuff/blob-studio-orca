@@ -1,0 +1,48 @@
+name: Build Blob Studio
+
+# The fork's everyday build: Linux x86_64 and Windows x64 only, so a change is
+# built and testable in about an hour. build_all.yml (every platform, tests,
+# flatpak) still runs when dispatched by hand.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'deps/**'
+      - 'deps_src/**'
+      - 'cmake/**'
+      - 'src/**'
+      - '**/CMakeLists.txt'
+      - 'version.inc'
+      - 'localization/**'
+      - 'resources/**'
+      - '.github/workflows/blob_build.yml'
+      - '.github/workflows/build_*.yml'
+      - 'build_linux.sh'
+      - 'build_win.bat'
+  workflow_dispatch:
+
+concurrency:
+  group: blob-build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build_linux:
+    name: Linux
+    uses: ./.github/workflows/build_check_cache.yml
+    with:
+      os: ubuntu-24.04
+      arch: ""
+    secrets: inherit
+  build_windows:
+    name: Windows
+    permissions:
+      actions: write
+      contents: write
+      id-token: write
+    uses: ./.github/workflows/build_check_cache.yml
+    with:
+      os: windows-latest
+      arch: x64
+      compiler: clang
+    secrets: inherit
