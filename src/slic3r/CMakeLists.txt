@@ -354,6 +354,8 @@ set(SLIC3R_GUI_SOURCES
     GUI/GUI_Colors.cpp
     GUI/GUI_Colors.hpp
     GUI/GUI.cpp
+    GUI/BlobShapeDialog.cpp
+    GUI/BlobShapeDialog.hpp
     GUI/GUI_Factories.cpp
     GUI/GUI_Factories.hpp
     GUI/GUI_Geometry.cpp

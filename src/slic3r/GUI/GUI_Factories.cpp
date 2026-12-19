@@ -1,3 +1,4 @@
+#include "BlobShapeDialog.hpp"
 #include "libslic3r/Config.hpp"
 #include "libslic3r/libslic3r.h"
 #include "libslic3r/PresetBundle.hpp"
@@ -87,17 +88,11 @@ bool SettingsFactory::is_improper_category(const std::string& category, const in
 // pt_FFF
 static SettingsFactory::Bundle FREQ_SETTINGS_BUNDLE_FFF =
 {
-    //BBS
-    { L("Quality"), { "layer_height" } },
-    { L("Shell"), { "wall_loops", "top_shell_layers", "bottom_shell_layers"} },
-    { L("Infill")               , { "sparse_infill_density", "sparse_infill_pattern" } },
-    // BBS
-    { L("Support")     , { "enable_support", "support_type", "support_threshold_angle", "support_threshold_overlap",
-                                    "support_base_pattern", "support_on_build_plate_only","support_critical_regions_only",
-                                    "support_remove_small_overhang",
-                                    "support_base_pattern_spacing", "support_expansion"}},
-    //BBS
-    { L("Flush options")         , { "flush_into_infill", "flush_into_objects", "flush_into_support"} }
+    // Blob Studio: the settings an object most often gets of its own
+    { L("Blobs"), { "blob_width", "blob_spacing", "blob_size_formula", "blob_spike_height" } },
+    { L("Fill"),  { "blob_fill", "blob_inner_rings", "blob_floor_layers" } },
+    // read by index in the flush menu below, so it stays
+    { L("Flush options"), { "flush_into_infill", "flush_into_objects", "flush_into_support"} }
 };
 
 // pt_SLA
@@ -109,26 +104,14 @@ static SettingsFactory::Bundle FREQ_SETTINGS_BUNDLE_SLA =
 //BBS: add setting data for table
 std::map<std::string, std::vector<SimpleSettingData>>  SettingsFactory::OBJECT_CATEGORY_SETTINGS=
 {
-    { L("Quality"), {{"layer_height", "",1},
-                    //{"initial_layer_print_height", "",2},
-                    {"seam_position", "",2},
-                    {"slice_closing_radius", "",3}, {"resolution", "",4},
-                    {"xy_hole_compensation", "",5}, {"xy_contour_compensation", "",6}, {"elefant_foot_compensation", "",7},
-                    {"make_overhang_printable_angle","", 8},{"make_overhang_printable_hole_size","",9}, {"wall_sequence","",10},
-                    {"precise_z_height", "",10}
-                    }},
-    { L("Support"), {{"brim_type", "",1},{"brim_width", "",2},{"leading_brim_length", "",3},{"extra_brim_width", "",4},{"brim_object_gap", "",5},{"brim_flow_ratio", "",6},{"brim_use_efc_outline", "",7},
-                    {"enable_support", "",8},{"support_type", "",9},{"support_threshold_angle", "",10}, {"support_threshold_overlap", "",11}, {"support_on_build_plate_only", "",12},
-                    {"support_filament", "",13},{"support_interface_filament", "",14},{"support_expansion", "",15},{"support_style", "",16},
-                    {"tree_support_brim_width", "",17}, {"tree_support_branch_angle", "",18},{"tree_support_branch_angle_organic","",19}, {"tree_support_wall_count", "",20},{"tree_support_branch_diameter_angle", "",21},//tree support
-                    {"support_bottom_z_distance", "",22},{"support_top_z_distance", "",23},{"support_base_pattern", "",24},{"support_base_pattern_spacing", "",25},
-                    {"support_interface_top_layers", "",26},{"support_interface_bottom_layers", "",27},{"support_interface_spacing", "",28},{"support_bottom_interface_spacing", "",29},
-                    {"support_object_xy_distance", "",30}, {"bridge_no_support", "",31},{"max_bridge_length", "",32},{"support_critical_regions_only", "",33},{"support_remove_small_overhang","",34},
-                    {"support_object_first_layer_gap","",35}
-                    }},
-    { L("Speed"), {{"support_speed", "",16}, {"support_interface_speed", "",17},
-                   {"support_volumetric_flow", "",16}, {"support_interface_volumetric_flow", "",17}
-                  }}
+    // Blob Studio: every blob setting can be set per object
+    { L("Blobs"), {{"blob_layer_height", "", 1}, {"blob_width", "", 2}, {"blob_spacing", "", 3}, {"blob_fullness", "", 4},
+                   {"blob_stagger", "", 5}, {"blob_size_formula", "", 6}, {"blob_size_jitter", "", 7},
+                   {"blob_position_jitter", "", 8}, {"blob_seed", "", 9}, {"blob_spike_height", "", 10},
+                   {"blob_spike_plastic", "", 11}}},
+    { L("Fill"),  {{"blob_fill", "", 1}, {"blob_inner_rings", "", 2}, {"blob_floor_layers", "", 3}}},
+    { L("Motion"), {{"blob_extrusion_rate", "", 1}, {"blob_rise", "", 2}, {"blob_pause", "", 3}, {"blob_lift", "", 4},
+                    {"blob_travel_speed", "", 5}, {"blob_z_speed", "", 6}, {"blob_overhang_warning", "", 7}}},
 };
 
 std::map<std::string, std::vector<SimpleSettingData>> SettingsFactory::PART_CATEGORY_SETTINGS =
@@ -363,6 +346,9 @@ std::map<std::string, std::string> SettingsFactory::CATEGORY_ICON =
 //    settings category name      related bitmap name
     // ptFFF
     { L("Quality")              , "blank2"      },
+    { L("Blobs")                , "blank2"      },
+    { L("Fill")                 , "blank_14"    },
+    { L("Motion")               , "blank_14"    },
     { L("Shell")                , "blank_14"    },
     { L("Infill")               , "blank_14"    },
     { L("Ironing")              , "blank_14"    },
@@ -1745,6 +1731,11 @@ void MenuFactory::create_default_menu()
 {
     wxMenu* sub_menu_primitives = append_submenu_add_generic(&m_default_menu, ModelVolumeType::INVALID);
     wxMenu* sub_menu_handy = append_submenu_add_handy_model(&m_default_menu, ModelVolumeType::INVALID);
+
+    // Blob Studio: the shape builder first, it is how most blob prints start
+    append_menu_item(&m_default_menu, wxID_ANY, _L("Add blob shape") + dots, _L("Make a vase, pot or bowl to print as blobs"),
+        [](wxCommandEvent&) { BlobShapeDialog dlg(wxGetApp().mainframe); dlg.ShowModal(); }, "menu_add_part", &m_default_menu,
+        []() { return wxGetApp().plater()->can_add_model(); }, m_parent);
 
     append_submenu(&m_default_menu, sub_menu_primitives, wxID_ANY, _L("Add Primitive"), "", "menu_add_part",
         []() {return true; }, m_parent);

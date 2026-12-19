@@ -380,9 +380,10 @@ public:
     // Whether Add Primitive (load_generic_subobject() of no part type) adds an object now: not while an object is
     // selected, whose Add Part menu adds shapes.
     bool                can_add_shape_object() const;
-    void                load_mesh_object(const TriangleMesh &mesh, const wxString &name, bool center = true);
+    // object_config: settings of the new object's own (Blob Studio shapes come with some)
+    void                load_mesh_object(const TriangleMesh &mesh, const wxString &name, bool center = true, const DynamicPrintConfig *object_config = nullptr);
     // One object holding one part per mesh; the parts keep their placement relative to each other.
-    void                load_mesh_object(const std::vector<std::pair<const TriangleMesh*, wxString>> &parts, const wxString &name, bool center = true);
+    void                load_mesh_object(const std::vector<std::pair<const TriangleMesh*, wxString>> &parts, const wxString &name, bool center = true, const DynamicPrintConfig *object_config = nullptr);
     // BBS
     void                switch_to_object_process();
     bool                del_object(const int obj_idx, bool refresh_immediately = true);

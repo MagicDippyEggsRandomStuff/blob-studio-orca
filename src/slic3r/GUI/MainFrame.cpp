@@ -1,3 +1,4 @@
+#include "BlobShapeDialog.hpp"
 #include "MainFrame.hpp"
 #include "ToolbarCustomizeDialog.hpp"
 #include "slic3r/plugin/host/PluginPages.hpp"
@@ -3324,6 +3325,11 @@ void MainFrame::init_menubar_as_editor()
             [](){return true; }, this);
 
         append_submenu(fileMenu, import_menu, wxID_ANY, _L("Import"), "");
+
+        // Blob Studio
+        append_menu_item(fileMenu, wxID_ANY, _L("Add blob shape") + dots, _L("Make a vase, pot or bowl to print as blobs"),
+            [this](wxCommandEvent&) { if (m_plater) { BlobShapeDialog dlg(this); dlg.ShowModal(); } }, "menu_import", nullptr,
+            [this](){ return can_add_models(); }, this);
 
 
         wxMenu* export_menu = new wxMenu();

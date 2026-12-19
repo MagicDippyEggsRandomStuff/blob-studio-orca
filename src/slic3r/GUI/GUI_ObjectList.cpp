@@ -2861,12 +2861,12 @@ void ObjectList::load_shape_object(const std::string &type_name, Ops::Prompts pr
     wxGetApp().mainframe->update_title();
 }
 
-void ObjectList::load_mesh_object(const TriangleMesh &mesh, const wxString &name, bool center)
+void ObjectList::load_mesh_object(const TriangleMesh &mesh, const wxString &name, bool center, const DynamicPrintConfig *object_config)
 {
-    load_mesh_object(std::vector<std::pair<const TriangleMesh*, wxString>>{{&mesh, name}}, name, center);
+    load_mesh_object(std::vector<std::pair<const TriangleMesh*, wxString>>{{&mesh, name}}, name, center, object_config);
 }
 
-void ObjectList::load_mesh_object(const std::vector<std::pair<const TriangleMesh*, wxString>> &parts, const wxString &name, bool center)
+void ObjectList::load_mesh_object(const std::vector<std::pair<const TriangleMesh*, wxString>> &parts, const wxString &name, bool center, const DynamicPrintConfig *object_config)
 {
     // Add mesh to model as a new object
     Model& model = wxGetApp().plater()->model();
@@ -2892,6 +2892,8 @@ void ObjectList::load_mesh_object(const std::vector<std::pair<const TriangleMesh
     // set a default extruder value, since user can't add it manually
     // BBS
     new_object->config.set_key_value("extruder", new ConfigOptionInt(1));
+    if (object_config != nullptr)
+        new_object->config.apply(*object_config);
     new_object->invalidate_bounding_box();
     new_object->translate(-bb.center());
 
