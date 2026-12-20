@@ -6201,7 +6201,7 @@ std::string GCode::process_layer_change_gcode(const Print &print, coordf_t print
     DynamicConfig config;
     config.set_key_value("most_used_physical_extruder_id", new ConfigOptionInt(m_config.physical_extruder_map.get_at(most_used_extruder)));
     config.set_key_value("layer_num", new ConfigOptionInt(m_layer_index));
-    config.set_key_value("layer_z",   new ConfigOptionFloat(print_z));
+    config.set_key_value("layer_z",   new ConfigOptionFloat(print_z + print.blob_spike_allowance()));
     config.set_key_value("max_layer_z", new ConfigOptionFloat(m_max_layer_z));
     {
         const int  cur_filament_id = (int) m_writer.filament()->id();
@@ -6308,14 +6308,14 @@ LayerResult GCode::process_belt_brim_layer(
         sprintf(buf, ";%s%g\n", GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Height, m_writer.is_bbl_printers()).c_str(), band_height);
         gcode += buf;
         m_last_layer_z = float(print_z);
-        m_max_layer_z  = std::max(m_max_layer_z, m_last_layer_z);
+        m_max_layer_z  = std::max(m_max_layer_z, m_last_layer_z + float(print.blob_travel_clearance()));
         m_last_height  = band_height;
     }
 
     if (! m_config.before_layer_change_gcode.value.empty()) {
         DynamicConfig config;
         config.set_key_value("layer_num",   new ConfigOptionInt(m_layer_index + 1));
-        config.set_key_value("layer_z",     new ConfigOptionFloat(print_z));
+        config.set_key_value("layer_z",     new ConfigOptionFloat(print_z + print.blob_spike_allowance()));
         config.set_key_value("max_layer_z", new ConfigOptionFloat(m_max_layer_z));
         gcode += this->placeholder_parser_process("before_layer_change_gcode",
             print.config().before_layer_change_gcode.value, m_writer.filament()->id(), &config) + "\n";
@@ -6657,7 +6657,7 @@ DynamicConfig GCode::timelapse_gcode_config(const Print &print, coordf_t print_z
 
     DynamicConfig config;
     config.set_key_value("layer_num", new ConfigOptionInt(m_layer_index));
-    config.set_key_value("layer_z", new ConfigOptionFloat(print_z));
+    config.set_key_value("layer_z", new ConfigOptionFloat(print_z + print.blob_spike_allowance()));
     config.set_key_value("max_layer_z", new ConfigOptionFloat(m_max_layer_z));
     config.set_key_value("most_used_physical_extruder_id", new ConfigOptionInt(m_config.physical_extruder_map.get_at(most_used_extruder)));
     config.set_key_value("curr_physical_extruder_id", new ConfigOptionInt(m_config.physical_extruder_map.get_at(ctx.curr_extruder_id)));
@@ -6810,14 +6810,14 @@ LayerResult GCode::process_layer(
     gcode += buf;
     // update caches
     m_last_layer_z = static_cast<float>(print_z);
-    m_max_layer_z  = std::max(m_max_layer_z, m_last_layer_z);
+    m_max_layer_z  = std::max(m_max_layer_z, m_last_layer_z + float(print.blob_travel_clearance()));
     m_last_height = height;
 
     // Set new layer - this will change Z and force a retraction if retract_when_changing_layer is enabled.
     if (! m_config.before_layer_change_gcode.value.empty()) {
         DynamicConfig config;
         config.set_key_value("layer_num",   new ConfigOptionInt(m_layer_index + 1));
-        config.set_key_value("layer_z",     new ConfigOptionFloat(print_z));
+        config.set_key_value("layer_z",     new ConfigOptionFloat(print_z + print.blob_spike_allowance()));
         config.set_key_value("max_layer_z", new ConfigOptionFloat(m_max_layer_z));
         gcode += this->placeholder_parser_process("before_layer_change_gcode",
             print.config().before_layer_change_gcode.value, m_writer.filament()->id(), &config)
@@ -7553,7 +7553,7 @@ LayerResult GCode::process_layer(
         if (print.config().enable_wrapping_detection && !print.config().wrapping_detection_gcode.value.empty()) {
             DynamicConfig config;
             config.set_key_value("layer_num", new ConfigOptionInt(m_layer_index));
-            config.set_key_value("layer_z", new ConfigOptionFloat(print_z));
+            config.set_key_value("layer_z", new ConfigOptionFloat(print_z + print.blob_spike_allowance()));
             config.set_key_value("max_layer_z", new ConfigOptionFloat(m_max_layer_z));
             config.set_key_value("most_used_physical_extruder_id", new ConfigOptionInt(m_config.physical_extruder_map.get_at(most_used_extruder)));
             config.set_key_value("curr_physical_extruder_id", new ConfigOptionInt(m_config.physical_extruder_map.get_at(m_writer.filament()->extruder_id())));
@@ -9195,11 +9195,8 @@ std::string GCode::extrude_blob(const ExtrusionPath &path)
     const double rise      = h * cfg.blob_rise.value / 100.;
     const double tip       = cfg.blob_spike_height.value;
     const double tip_share = tip > 0. ? cfg.blob_spike_plastic.value / 100. : 0.;
-    // Other objects on the plate may have taller spikes than this one.
-    double tallest_tip = tip;
-    for (const PrintObject *object : m_layer->object()->print()->objects())
-        tallest_tip = std::max(tallest_tip, object->config().blob_spike_height.value);
-    const double safe      = top + tallest_tip + cfg.blob_lift.value;
+    // Other objects on the plate may have taller spikes or a higher lift than this one.
+    const double safe      = top + m_layer->object()->print()->blob_travel_clearance();
     const double flow      = std::max(cfg.blob_extrusion_rate.value, 0.1);  // mm³/s
     const double z_feed    = cfg.blob_z_speed.value * 60.;
     const double xy_feed   = cfg.blob_travel_speed.value * 60.;
@@ -9221,7 +9218,9 @@ std::string GCode::extrude_blob(const ExtrusionPath &path)
     };
 
     // Up clear of the print, over to the blob, down to its bottom.
-    if (m_writer.get_position().z() < safe - EPSILON)
+    // After the printer's own G-code (a layer or filament change, a timelapse) the writer's height
+    // can't be trusted, so it is always set again.
+    if (!m_writer.is_current_position_clear() || m_writer.get_position().z() < safe - EPSILON)
         move_z(safe, "lift over the print");
     // the layer change's own lift is done by now, and must not lower the nozzle later
     m_need_change_layer_lift_z = false;
@@ -11633,7 +11632,7 @@ std::string GCode::set_extruder(unsigned int new_filament_id, double print_z, bo
     dyn_config.set_key_value("new_extruder_retracted_length",
         new ConfigOptionFloat(m_writer.get_extruder_retracted_length((int) new_filament_id)));
     dyn_config.set_key_value("layer_num", new ConfigOptionInt(m_layer_index));
-    dyn_config.set_key_value("layer_z", new ConfigOptionFloat(print_z));
+    dyn_config.set_key_value("layer_z", new ConfigOptionFloat(print_z + m_print->blob_spike_allowance()));
     dyn_config.set_key_value("max_layer_z", new ConfigOptionFloat(m_max_layer_z));
     dyn_config.set_key_value("relative_e_axis", new ConfigOptionBool(m_config.use_relative_e_distances));
     dyn_config.set_key_value("toolchange_count", new ConfigOptionInt((int)m_toolchange_count));

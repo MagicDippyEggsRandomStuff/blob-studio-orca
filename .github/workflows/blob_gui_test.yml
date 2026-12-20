@@ -1,0 +1,77 @@
+name: Blob window test
+
+# Uses the built Linux app as a person would, on a virtual screen with software
+# OpenGL, and keeps the screenshots (tests/blob/blob_gui_test.py). Runs after
+# each build, or by hand against any earlier run's build.
+on:
+  workflow_call:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: The "Build Blob Studio" run whose Linux build to test
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  window_test:
+    name: Window test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            tools/mcp
+            tests/blob
+            src/slic3r/GUI
+
+      - name: Download the AppImage
+        uses: actions/download-artifact@v8
+        with:
+          pattern: "{BlobStudio,OrcaSlicer}_Linux_ubuntu_2404_V*"
+          path: ${{ runner.temp }}/appimage
+          run-id: ${{ inputs.run_id || github.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Extract the AppImage
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          mapfile -t found < <(find appimage -name '*.AppImage')
+          [ ${#found[@]} -eq 1 ] || { echo "expected one AppImage, found: ${found[*]:-none}" >&2; exit 1; }
+          chmod +x "${found[0]}"
+          "${found[0]}" --appimage-extract > /dev/null
+
+      - name: Install the virtual screen and the AppImage's host libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            xvfb openbox dbus libopengl0 libgl1 libegl1 libgl1-mesa-dri libwebkit2gtk-4.1-0
+
+      # WebKitGTK's sandbox needs these; the runner is discarded after the job.
+      - name: Allow unprivileged user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: Use the app
+        timeout-minutes: 25
+        run: |
+          dbus-run-session -- python3 tests/blob/blob_gui_test.py \
+            "$RUNNER_TEMP/squashfs-root/AppRun" "$RUNNER_TEMP/window-test"
+
+      - name: Upload the screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: blob-window-test
+          path: |
+            ${{ runner.temp }}/window-test/*.png
+            ${{ runner.temp }}/window-test/*.gcode
+            ${{ runner.temp }}/window-test/data/mcp-launch.log
+            ${{ runner.temp }}/window-test/data/log
+          retention-days: 7
+          if-no-files-found: ignore

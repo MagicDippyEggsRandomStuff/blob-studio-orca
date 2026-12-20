@@ -1,0 +1,186 @@
+#!/usr/bin/env python3
+"""Blob Studio window test.
+
+Starts the built app on a private Xvfb display and uses it as a person would:
+opens the shape builder, makes every preset, slices it, looks at the preview
+and exports the G-code, which must pass blob_slice_check's rules. Also prints
+a spiky and a smooth object side by side, opens the settings pages and the
+About box, saves and reopens a project, and opens a G-code file from
+OrcaSlicer. Screenshots of it all go to the output folder.
+
+Usage: blob_gui_test.py <path to the app> <output folder>
+Needs Xvfb and Openbox. It never uses the machine's own screen or graphics card.
+"""
+
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import traceback
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / "tools" / "mcp"), str(Path(__file__).resolve().parent)]
+
+import orca_mcp  # noqa: E402
+from blob_slice_check import check_gcode  # noqa: E402
+
+HARNESS = str(ROOT / "tools" / "mcp" / "orca_mcp.py")
+PRINTER = "Bambu Lab A1@0.4"
+# The A1's own timelapse and purge moves leave the plate at the sides, down to X-48.2.
+A1_AREA, A1_HEIGHT = ((-50.0, -5.0), (300.0, 265.0)), 256.0
+SHAPE_DIALOG = "Add blob shape"
+
+
+class Test:
+    def __init__(self, client, out: Path):
+        self.client, self.out, self.failures = client, out, []
+
+    def call(self, tool, **args):
+        return self.client.call(tool, _timeout=180, **args)
+
+    def shot(self, name, target="main"):
+        self.call("window_screenshot", target=target, save_path=str(self.out / f"{name}.png"),
+                  overwrite=True, include_image=False)
+
+    def run(self, name, step):
+        start = time.time()
+        try:
+            note = step() or ""
+            print(f"ok    {name} ({time.time() - start:.1f}s) {note}", flush=True)
+        except Exception as e:  # each step stands alone; the rest still run
+            print(f"FAIL  {name} ({time.time() - start:.1f}s): {str(e)[:1500]}", flush=True)
+            if not isinstance(e, (AssertionError, orca_mcp.McpError)):
+                traceback.print_exc()
+            self.failures.append(name)
+            try:
+                self.shot("FAIL-" + re.sub(r"\W+", "-", name))
+                self.close_dialogs()
+            except Exception as again:
+                print(f"      and then: {str(again)[:300]}", flush=True)
+
+    def close_dialogs(self):
+        for _ in range(4):
+            if not self.call("app_state").get("dialogs"):
+                return
+            self.call("dialog_answer", button="cancel")
+
+    def new_project(self):
+        self.call("project_new", silent=True, discard_changes=True)
+        self.call("view_set", tab="prepare")
+
+    def add_shape(self, preset, shot=None):
+        self.call("widget_click", target={"menu": "File>Add blob shape..."})
+        self.call("app_wait", **{"for": "dialog", "timeout_s": 20})
+        self.call("widget_set_value", target={"label": "Preset", "within": SHAPE_DIALOG}, value=preset)
+        if shot:
+            self.shot(shot, "dialog")
+        self.call("dialog_answer", button="OK")
+
+    def slice_and_check(self, name):
+        result = self.call("plate_slice")
+        outcome = [p.get("outcome") for p in result.get("plates", [])]
+        assert result.get("status") == "done" and outcome == ["ok"], json.dumps(result)[:1500]
+        path = self.out / f"{name}.gcode"
+        self.call("project_export", format="gcode", path=str(path), overwrite=True)
+        text = path.read_text(encoding="utf-8", errors="replace")
+        self.call("view_set", tab="preview", camera="iso")
+        self.shot(name + "-preview")
+        blobs, layers, problems = check_gcode(text, A1_AREA, A1_HEIGHT)
+        assert not problems, f"{blobs} blobs on {layers} layers: " + "; ".join(problems[:4])
+        return text, f"{blobs} blobs on {layers} layers"
+
+
+def preset_names():
+    source = (ROOT / "src/slic3r/GUI/BlobShapeDialog.cpp").read_text(encoding="utf-8")
+    names = re.findall(r'p\.push_back\(\{L\("([^"]+)"\)', source)
+    assert len(names) >= 10, "could not read the presets from BlobShapeDialog.cpp"
+    return names
+
+
+def steps(t: Test):
+    def start_page():
+        t.shot("home")
+
+    def settings_pages():
+        t.new_project()
+        for page in ("Blobs", "Fill", "Motion"):
+            t.call("widget_click", target={"label": page, "kind": "button"})
+            t.shot("settings-" + page.lower())
+
+    def about():
+        t.call("window_open", window="about")
+        t.call("app_wait", **{"for": "dialog", "timeout_s": 20})
+        t.shot("about", "dialog")
+        t.close_dialogs()
+
+    def preset(index, name):
+        def step():
+            t.new_project()
+            slug = f"{index:02}-" + re.sub(r"\W+", "-", name.lower()).strip("-")
+            t.add_shape(name, slug + "-dialog")
+            return t.slice_and_check(slug)[1]
+        return step
+
+    def mixed_plate():
+        t.new_project()
+        t.add_shape("Small test ring")
+        t.add_shape("Spiky cactus pot")
+        t.call("object_arrange")
+        text, note = t.slice_and_check("mixed-plate")
+        assert len(set(re.findall(r"^; printing object (.*)$", text, re.M))) == 2, "expected both objects in the G-code"
+        return note
+
+    def reopen_project():
+        path = str(t.out / "mixed-plate.3mf")
+        t.call("project_export", format="3mf", path=path, overwrite=True)
+        t.new_project()
+        t.call("project_open", path=path, discard_changes=True)
+        return t.slice_and_check("reopened")[1]
+
+    def orca_gcode():
+        # only the header differs from what Blob Studio writes
+        text = (t.out / "01-small-test-ring.gcode").read_text(encoding="utf-8", errors="replace")
+        text = re.sub(r"; generated by Blob Studio (\S+) on", r"; generated by OrcaSlicer \1 on", text)
+        text = re.sub(r"^; based on OrcaSlicer.*\n", "", text, flags=re.M)
+        path = t.out / "from-orcaslicer.gcode"
+        path.write_text(text, encoding="utf-8")
+        t.new_project()
+        t.call("project_open", path=str(path), discard_changes=True)
+        t.shot("orca-gcode")
+
+    yield "start page", start_page
+    yield "settings pages", settings_pages
+    yield "about box", about
+    for i, name in enumerate(preset_names()):
+        yield f"preset: {name}", preset(i, name)
+    yield "spiky and smooth objects together", mixed_plate
+    yield "save and reopen a project", reopen_project
+    yield "open G-code from OrcaSlicer", orca_gcode
+
+
+def main() -> int:
+    if len(sys.argv) != 3:
+        print(__doc__)
+        return 2
+    app, out = os.path.abspath(sys.argv[1]), Path(sys.argv[2]).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    datadir = out / "data"
+    subprocess.run([sys.executable, HARNESS, "launch", "--xvfb", "--bin", app, "--datadir", str(datadir),
+                    "--vendor", "BBL", "--printer", PRINTER, "--width", "1600", "--height", "1000",
+                    "--timeout", "240"], check=True, stdout=subprocess.DEVNULL)
+    try:
+        t = Test(orca_mcp.OrcaMcp.from_datadir(str(datadir)), out)
+        t.call("dialog_auto_answer", rules=[{"match": "unsaved changes", "button": "no"}])
+        for name, step in steps(t):
+            t.run(name, step)
+    finally:
+        subprocess.run([sys.executable, HARNESS, "stop"], check=False)
+    print(f"{len(t.failures)} failed: {', '.join(t.failures)}" if t.failures else "all passed")
+    return 1 if t.failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

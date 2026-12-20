@@ -1130,6 +1130,11 @@ public:
     }
 
     // Returns an empty string if valid, otherwise returns an error message.
+    // Blob Studio: how far spikes stick up over their layer, at most (the tallest of any object).
+    double              blob_spike_allowance() const;
+    // How far above the layer being printed the nozzle moves sideways: clear of every spike, plus the lift.
+    double              blob_travel_clearance() const;
+
     StringObjectException validate(std::vector<StringObjectException> *warnings = nullptr, Polygons* collison_polygons = nullptr, std::vector<std::pair<Polygon, float>>* height_polygons = nullptr) const override;
     // The per-object messages of a SlicingErrors, each prefixed with its object's name.
     std::string slicing_errors_message(const SlicingErrors &errors) const;

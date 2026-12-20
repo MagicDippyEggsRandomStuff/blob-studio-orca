@@ -46,3 +46,10 @@ jobs:
       arch: x64
       compiler: clang
     secrets: inherit
+  window_test:
+    name: Linux
+    needs: build_linux
+    permissions:
+      actions: read
+      contents: read
+    uses: ./.github/workflows/blob_gui_test.yml

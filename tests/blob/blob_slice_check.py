@@ -78,8 +78,8 @@ MOVE = re.compile(r"^G[01]\b")
 WORD = re.compile(r"([XYZEF])(-?\d*\.?\d+)")
 
 
-def check_gcode(text: str) -> tuple[int, int, list[str]]:
-    """Returns (blobs, layers, problems)."""
+def check_gcode(text: str, bed=((0.0, 0.0), BED), max_z=MAX_Z) -> tuple[int, int, list[str]]:
+    """Returns (blobs, layers, problems). `bed` is the area the nozzle may move in, as two corners."""
     problems = []
     pos = {"X": 0.0, "Y": 0.0, "Z": 0.0}
     absolute = True
@@ -112,7 +112,7 @@ def check_gcode(text: str) -> tuple[int, int, list[str]]:
         has_xy = (new["X"], new["Y"]) != (pos["X"], pos["Y"])
         moves.append((number, pos, new, e, has_xy, "Z" in words))
         pos = new
-        if new["Z"] > MAX_Z + 0.01:
+        if new["Z"] > max_z + 0.01:
             problems.append(f"line {number}: Z{new['Z']:.2f} is above the printer's height")
 
     if not relative_e:
@@ -138,7 +138,7 @@ def check_gcode(text: str) -> tuple[int, int, list[str]]:
         if has_xy:
             if top and new["Z"] < top + 0.5 - 1e-6:
                 problems.append(f"line {number}: sideways move only {new['Z'] - top:.2f} mm above the print")
-            if not (0 <= new["X"] <= BED[0] and 0 <= new["Y"] <= BED[1]):
+            if not (bed[0][0] <= new["X"] <= bed[1][0] and bed[0][1] <= new["Y"] <= bed[1][1]):
                 problems.append(f"line {number}: move off the bed ({new['X']:.1f}, {new['Y']:.1f})")
         if len(problems) > 20:
             break

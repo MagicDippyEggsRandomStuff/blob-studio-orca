@@ -2118,6 +2118,22 @@ std::string Print::slicing_errors_message(const SlicingErrors &errors) const
 }
 
 // Orca: the layering a prime tower needs, all objects sharing their layers over the height they have in common.
+double Print::blob_spike_allowance() const
+{
+    double tallest = 0.;
+    for (const PrintObject *object : m_objects)
+        tallest = std::max(tallest, object->config().blob_spike_height.value);
+    return tallest;
+}
+
+double Print::blob_travel_clearance() const
+{
+    double lift = 0.;
+    for (const PrintObject *object : m_objects)
+        lift = std::max(lift, object->config().blob_lift.value);
+    return this->blob_spike_allowance() + lift;
+}
+
 StringObjectException Print::validate_wipe_tower_layering() const
 {
     if (m_objects.size() < 2)
@@ -2751,6 +2767,12 @@ StringObjectException Print::validate(std::vector<StringObjectException> *warnin
                 Slic3r::format(_u8L("The object %1% exceeds the maximum build volume height."), print_object.model_object()->name),
                 print_object.model_object(),
                 ""
+            };
+        } else if (compensated_max_z + this->blob_travel_clearance() > this->config().printable_height + EPSILON) {
+            return StringObjectException{
+                Slic3r::format(_u8L("The object %1% leaves no room above it for the nozzle to move between blobs. Make it shorter, or lower the spike height or the lift between blobs."), print_object.model_object()->name),
+                print_object.model_object(),
+                "blob_lift"
             };
         }
     }
