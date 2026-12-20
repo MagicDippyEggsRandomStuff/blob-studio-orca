@@ -124,7 +124,8 @@ SlicingParameters SlicingParameters::create_from_config(
     params.object_print_z_max               = object_height * object_shrinkage_compensation.z();
     params.object_print_z_uncompensated_max = object_height;
     params.object_shrinkage_compensation_z  = object_shrinkage_compensation.z();
-    params.base_raft_layers                 = object_config.raft_layers.value;
+    // Blob Studio: blobs stand on the bed, no raft under them.
+    params.base_raft_layers                 = 0;
     params.zero_gap_interface_top           = zero_gap_interface_top;
     params.zero_gap_interface_bottom        = zero_gap_interface_bottom;
     params.zero_gap_interface_raft          = zero_gap_interface_raft;
@@ -132,7 +133,7 @@ SlicingParameters SlicingParameters::create_from_config(
     // Miniumum/maximum of the minimum layer height over all extruders.
     params.min_layer_height = MIN_LAYER_HEIGHT;
     params.max_layer_height = std::numeric_limits<double>::max();
-    if (object_config.enable_support.value || params.base_raft_layers > 0 || object_config.enforce_support_layers > 0) {
+    if (false) { // Blob Studio: no support, so no support layer limits
         // Has some form of support. Add the support layers to the minimum / maximum layer height limits.
         params.min_layer_height = std::max(
             min_layer_height_from_nozzle(print_config, object_config.support_filament), 

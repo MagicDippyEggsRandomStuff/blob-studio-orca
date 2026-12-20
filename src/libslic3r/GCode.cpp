@@ -9215,6 +9215,8 @@ std::string GCode::extrude_blob(const ExtrusionPath &path)
     // Up clear of the print, over to the blob, down to its bottom.
     if (m_writer.get_position().z() < safe - EPSILON)
         move_z(safe, "lift over the print");
+    // the layer change's own lift is done by now, and must not lower the nozzle later
+    m_need_change_layer_lift_z = false;
     {
         GCodeG1Formatter w(hp);
         w.emit_xy(Vec2d(xy.x() - plate.x(), xy.y() - plate.y()));

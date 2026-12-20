@@ -514,8 +514,9 @@ public:
     std::vector<std::reference_wrapper<const PrintRegion>> all_regions() const;
     const PrintObjectRegions*   shared_regions() const throw() { return m_shared_regions; }
 
-    static bool                 has_support(const PrintObjectConfig &config)          { return config.enable_support || config.enforce_support_layers > 0; }
-    static bool                 has_raft(const PrintObjectConfig &config)             { return config.raft_layers > 0; }
+    // Blob Studio: blobs are never printed on support or a raft.
+    static bool                 has_support(const PrintObjectConfig &)                { return false; }
+    static bool                 has_raft(const PrintObjectConfig &)                   { return false; }
     static bool                 has_support_material(const PrintObjectConfig &config) { return has_support(config) || has_raft(config); }
     bool                        has_support()           const { return has_support(m_config); }
     bool                        has_raft()              const { return has_raft(m_config); }
