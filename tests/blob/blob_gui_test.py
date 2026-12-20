@@ -42,6 +42,7 @@ class Test:
         return self.client.call(tool, _timeout=180, **args)
 
     def shot(self, name, target="main"):
+        time.sleep(0.7)  # a page or dialog that just opened has yet to lay itself out and paint
         self.call("window_screenshot", target=target, save_path=str(self.out / f"{name}.png"),
                   overwrite=True, include_image=False)
 
