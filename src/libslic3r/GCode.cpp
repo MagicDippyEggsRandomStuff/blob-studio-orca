@@ -32,6 +32,7 @@
 #include "I18N.hpp"
 #include "IMEXHelpers.hpp"
 #include "GCode.hpp"
+#include "Blob/BlobGCode.hpp"
 #include <cstdio>
 #include "Exception.hpp"
 #include "LifecycleEvents.hpp"
@@ -3462,6 +3463,7 @@ void GCode::_do_export(Print& print, GCodeOutputStream &file, ThumbnailsGenerato
     m_last_height  = 0.f;
     m_last_layer_z = 0.f;
     m_max_layer_z  = 0.f;
+    m_blobs_top    = 0.;
     m_last_width = 0.f;
     m_last_layer_accumulated_mass = 0.0;
     m_is_role_based_fan_on.fill(false);
@@ -5445,6 +5447,9 @@ PlaceholderParserIntegration &ppi = m_placeholder_parser_integration;
         ppi.update_from_gcodewriter(m_writer);
         std::string output = ppi.parser.process(templ, current_filament_id, config_override, &ppi.output_config, &ppi.context);
         ppi.validate_output_vector_variables();
+        // Blob Studio: the printer's own moves must clear the blobs already printed.
+        if (m_blobs_top > 0.)
+            output = Blob::raise_low_moves(output, m_blobs_top + 0.5);
         const CustomGCodeMotionStateChanges motion_state_changes = custom_gcode_motion_state_changes(output);
         if (motion_state_changes.acceleration)
             m_writer.invalidate_acceleration();
@@ -9216,6 +9221,8 @@ std::string GCode::extrude_blob(const ExtrusionPath &path)
         pos.z()   = z;
         m_writer.set_position(pos);
     };
+
+    m_blobs_top = std::max(m_blobs_top, top + tip);
 
     // Up clear of the print, over to the blob, down to its bottom.
     // After the printer's own G-code (a layer or filament change, a timelapse) the writer's height

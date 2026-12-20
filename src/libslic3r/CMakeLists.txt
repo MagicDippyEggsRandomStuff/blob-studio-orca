@@ -88,6 +88,7 @@ set(lisbslic3r_sources
     BridgeDetector.hpp
     Blob/BlobExpr.cpp
     Blob/BlobExpr.hpp
+    Blob/BlobGCode.hpp
     Blob/BlobPlanner.cpp
     Blob/BlobPlanner.hpp
     Blob/BlobPrint.cpp

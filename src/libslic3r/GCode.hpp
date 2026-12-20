@@ -878,6 +878,8 @@ protected:
     float                               m_last_height{ 0.0f };
     float                               m_last_layer_z{ 0.0f };
     float                               m_max_layer_z{ 0.0f };
+    // Blob Studio: top of the tallest blob printed so far, its spike included. 0 before the first.
+    double                              m_blobs_top{ 0. };
     float                               m_last_width{ 0.0f };
     // Bedslinger mass model: cumulative printed mass at the previous layer change, used to derive
     // previous_layer_mass, the mass of the layer printed since then.
