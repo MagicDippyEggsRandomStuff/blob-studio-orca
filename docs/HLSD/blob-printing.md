@@ -20,8 +20,8 @@ The planner uses only standard C++, so it can be built and checked without the s
 
 ## Constraints
 
-- **Sideways moves stay above the print.** The travel height is the highest blob printed so far plus
-  `blob_lift`. Anything that adds its own Z moves, such as Orca's Z hop on layer change, must not run
+- **Sideways moves stay above the print.** The travel height is the top of the layer, plus the
+  tallest `blob_spike_height` of any object on the plate, plus `blob_lift`. Anything that adds its own Z moves, such as Orca's Z hop on layer change, must not run
   inside a blob.
 - **Nothing but blobs.** Supports, rafts, skirts, brims, infill and prime towers are disabled in the print
   objects themselves, not only hidden in the settings, because an imported project can still contain them.

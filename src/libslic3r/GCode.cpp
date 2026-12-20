@@ -9195,7 +9195,11 @@ std::string GCode::extrude_blob(const ExtrusionPath &path)
     const double rise      = h * cfg.blob_rise.value / 100.;
     const double tip       = cfg.blob_spike_height.value;
     const double tip_share = tip > 0. ? cfg.blob_spike_plastic.value / 100. : 0.;
-    const double safe      = top + tip + cfg.blob_lift.value;
+    // Other objects on the plate may have taller spikes than this one.
+    double tallest_tip = tip;
+    for (const PrintObject *object : m_layer->object()->print()->objects())
+        tallest_tip = std::max(tallest_tip, object->config().blob_spike_height.value);
+    const double safe      = top + tallest_tip + cfg.blob_lift.value;
     const double flow      = std::max(cfg.blob_extrusion_rate.value, 0.1);  // mm³/s
     const double z_feed    = cfg.blob_z_speed.value * 60.;
     const double xy_feed   = cfg.blob_travel_speed.value * 60.;
