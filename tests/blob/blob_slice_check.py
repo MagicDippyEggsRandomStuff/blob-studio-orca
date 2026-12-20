@@ -30,11 +30,12 @@ FILAMENT = ("filament", "Bambu PLA Basic @BBL X1C")
 BED = (256.0, 256.0)
 MAX_Z = 250.0
 
-# Blob Studio (the Python app) plans this cylinder (radius 25, 60 mm tall,
-# default blob settings) as 2570 blobs. Orca's slices of a faceted cylinder
-# are not quite the same loops, so allow a few percent either way.
+# 60 mm is 37.5 rows of 1.6 mm. A model file gets the 37 rows that fit, where
+# the Python app's shape builder rounds up to 38 (2570 blobs); one row of this
+# cylinder is 2*pi*25/2.6 = 60 blobs, so 2510 is the same plan one row shorter.
 RADIUS, HEIGHT = 25.0, 60.0
-EXPECTED_BLOBS, TOLERANCE = 2570, 0.06
+EXPECTED_LAYERS = 37
+EXPECTED_BLOBS, TOLERANCE = 2510, 0.01
 
 
 def flatten(vendor_dir: Path, kind: str, name: str) -> dict:
@@ -186,6 +187,8 @@ def main() -> int:
     low, high = EXPECTED_BLOBS * (1 - TOLERANCE), EXPECTED_BLOBS * (1 + TOLERANCE)
     if not low <= blobs <= high:
         problems.append(f"{blobs} blobs, expected about {EXPECTED_BLOBS} ({low:.0f} to {high:.0f})")
+    if layers != EXPECTED_LAYERS:
+        problems.append(f"{layers} layers, expected {EXPECTED_LAYERS}")
     if problems:
         print("FAIL:")
         for p in problems:
