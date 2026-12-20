@@ -72,10 +72,12 @@ class Test:
         self.call("project_new", silent=True, discard_changes=True)
         self.call("view_set", tab="prepare")
 
-    def add_shape(self, preset, shot=None):
+    def add_shape(self, preset, shot=None, height=None):
         self.call("widget_click", target={"menu": "File>Add blob shape..."})
         self.call("app_wait", **{"for": "dialog", "timeout_s": 20})
         self.call("widget_set_value", target={"label": "Preset", "within": SHAPE_DIALOG}, value=preset)
+        if height is not None:
+            self.call("widget_set_value", target={"label": "Height", "within": SHAPE_DIALOG}, value=str(height))
         if shot:
             self.shot(shot, "dialog")
         self.call("dialog_answer", button="OK")
@@ -125,6 +127,8 @@ def steps(t: Test):
         t.call("window_open", window="about")
         t.call("app_wait", **{"for": "dialog", "timeout_s": 20})
         t.shot("about", "dialog")
+        box = t.call("window_list")["items"][-1]
+        assert box["width"] > 400 and box["height"] > 200, "the box is collapsed: " + json.dumps(box)[:400]
         t.close_dialogs()
 
     def preset(index, name):
@@ -134,6 +138,16 @@ def steps(t: Test):
             t.add_shape(name, slug + "-dialog")
             return t.slice_and_check(slug)[1]
         return step
+
+    def too_tall():
+        # The layers fit under the A1's 256 mm, the nozzle's lift over the last one does not.
+        t.new_project()
+        t.add_shape("Cylinder", "too-tall-dialog", height=255)
+        try:
+            said = json.dumps(t.call("plate_slice"))
+        except orca_mcp.McpError as e:
+            said = str(e)
+        assert "leaves no room above it" in said, "not refused: " + said[:1000]
 
     def mixed_plate():
         t.new_project()
@@ -172,6 +186,7 @@ def steps(t: Test):
         yield f"preset: {name}", preset(i, name)
     yield "spiky and smooth objects together", mixed_plate
     yield "save and reopen a project", reopen_project
+    yield "too tall an object is refused", too_tall
     yield "open G-code from OrcaSlicer", orca_gcode
 
 

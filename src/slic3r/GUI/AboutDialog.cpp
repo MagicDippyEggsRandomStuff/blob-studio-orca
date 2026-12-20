@@ -374,9 +374,7 @@ AboutDialog::AboutDialog()
     button_portions->Bind(wxEVT_BUTTON, &AboutDialog::onCopyrightBtn, this);
 
     wxGetApp().UpdateDlgDarkUI(this);
-	SetSizer(main_sizer);
-    Layout();
-    Fit();
+    SetSizerAndFit(main_sizer); // with size hints, without which GTK shows the dialog collapsed
     CenterOnParent();
 }
 
