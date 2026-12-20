@@ -835,15 +835,15 @@ jobs:
           retention-days: 5
           if-no-files-found: error
 
-      - name: Run external slicer regression tests
+        # Blob Studio: Orca's external regression suite checks Orca's normal
+        # printing (layer counts, infill, multi-filament), which Blob Studio
+        # replaces. This slices a cylinder and checks the blobs instead.
+      - name: Blob slice check
         if: runner.os == 'Linux' && inputs.arch != 'aarch64'
         timeout-minutes: 20
         shell: bash
         run: |
-          test_repo_dir="${{ runner.temp }}/orca-test-repo"
-          rm -rf "$test_repo_dir"
-          git clone --depth 1 https://github.com/OrcaSlicer/orca-test-repo.git "$test_repo_dir"
-          python3 "$test_repo_dir/run_test.py" "${{ github.workspace }}/build/package/bin/orca-slicer"
+          python3 tests/blob/blob_slice_check.py "${{ github.workspace }}/build/package/bin/orca-slicer" "${{ github.workspace }}"
 
       - name: Build orca_custom_preset_tests
         if: github.ref == 'refs/heads/main' && runner.os == 'Linux' && !vars.SELF_HOSTED && inputs.arch != 'aarch64'
