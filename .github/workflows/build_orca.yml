@@ -804,7 +804,7 @@ jobs:
           ./build_linux.sh -istrlLP
           ./scripts/check_appimage_libs.sh ./build/package ./build/package/bin/orca-slicer
           appimage=./build/BlobStudio_Linux_AppImage${{ env.ubuntu-ver-str }}${{ env.arch_suffix }}_${{ env.ver }}.AppImage
-          mv -n ./build/OrcaSlicer_Linux_V${{ env.ver_pure }}.AppImage "$appimage"
+          mv -n ./build/BlobStudio_Linux_V${{ env.ver_pure }}.AppImage "$appimage"
           chmod +x "$appimage"
           # CMakeFiles holds only object files and precompiled headers, which ctest never reads.
           tar -cf build_tests.tar --exclude='*/CMakeFiles' build/tests
