@@ -424,7 +424,7 @@ BlobShapeDialog::BlobShapeDialog(wxWindow *parent)
     auto  text_input = [this](const wxString &suffix) {
         return new ::TextInput(this, "", suffix, "", wxDefaultPosition, wxSize(FromDIP(120), -1), wxTE_PROCESS_ENTER);
     };
-    auto  row = [this](wxSizer *grid, wxWindow *lbl, wxWindow *ctrl) {
+    auto  row = [](wxSizer *grid, wxWindow *lbl, wxWindow *ctrl) {
         grid->Add(lbl, 0, wxALIGN_CENTER_VERTICAL);
         grid->Add(ctrl, 0, wxALIGN_CENTER_VERTICAL);
     };

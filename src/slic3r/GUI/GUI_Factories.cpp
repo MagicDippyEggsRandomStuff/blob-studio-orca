@@ -1734,7 +1734,7 @@ void MenuFactory::create_default_menu()
 
     // Blob Studio: the shape builder first, it is how most blob prints start
     append_menu_item(&m_default_menu, wxID_ANY, _L("Add blob shape") + dots, _L("Make a vase, pot or bowl to print as blobs"),
-        [](wxCommandEvent&) { BlobShapeDialog dlg(wxGetApp().mainframe); dlg.ShowModal(); }, "menu_add_part", &m_default_menu,
+        [](wxCommandEvent&) { BlobShapeDialog dlg(nullptr); dlg.ShowModal(); }, "menu_add_part", &m_default_menu,
         []() { return wxGetApp().plater()->can_add_model(); }, m_parent);
 
     append_submenu(&m_default_menu, sub_menu_primitives, wxID_ANY, _L("Add Primitive"), "", "menu_add_part",

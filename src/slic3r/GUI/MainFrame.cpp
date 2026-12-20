@@ -1,5 +1,5 @@
-#include "BlobShapeDialog.hpp"
 #include "MainFrame.hpp"
+#include "BlobShapeDialog.hpp"
 #include "ToolbarCustomizeDialog.hpp"
 #include "slic3r/plugin/host/PluginPages.hpp"
 
