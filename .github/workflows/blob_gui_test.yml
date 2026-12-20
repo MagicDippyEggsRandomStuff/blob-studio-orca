@@ -29,6 +29,7 @@ jobs:
             tools/mcp
             tests/blob
             src/slic3r/GUI
+            resources/profiles
 
       - name: Download the AppImage
         uses: actions/download-artifact@v8
