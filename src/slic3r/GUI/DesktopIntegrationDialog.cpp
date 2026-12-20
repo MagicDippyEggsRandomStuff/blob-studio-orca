@@ -6,6 +6,8 @@
 #include <boost/nowide/convert.hpp>
 #include <boost/filesystem/operations.hpp>
 #include <fstream>
+#include <iterator>
+#include <stdexcept>
 #include <cstdlib>
 #include <exception>
 #include "libslic3r_version.h"
@@ -359,7 +361,7 @@ void DesktopIntegrationDialog::perform_desktop_integration()
                 "Categories=Graphics;3DGraphics;Engineering;\n"
                 "Keywords=3D;Printing;Slicer;slice;3D;printer;convert;gcode;stl;obj;amf;SLA\n"
                 "StartupNotify=false\n"
-                "StartupWMClass=orca-slicer\n", name_suffix, version_suffix, excutable_path);
+                "StartupWMClass=" BLOB_STUDIO_DESKTOP_ID "\n", name_suffix, version_suffix, excutable_path);
 
             std::string path = GUI::format("%1%/applications/com.blobstudio.BlobStudio%2%.desktop", target_dir_desktop, version_suffix);
             if (create_desktop_file(path, desktop_file)){
@@ -441,6 +443,71 @@ void DesktopIntegrationDialog::perform_desktop_integration()
     
     wxGetApp().plater()->get_notification_manager()->push_notification(NotificationType::DesktopIntegrationSuccess);
 }
+
+void DesktopIntegrationDialog::update_menu_entry()
+{
+    namespace fs = boost::filesystem;
+    const char *appimage = std::getenv("APPIMAGE");
+    const char *home     = std::getenv("HOME");
+    const char *data     = std::getenv("XDG_DATA_HOME");
+    if (appimage == nullptr || *appimage == 0 || ((data == nullptr || *data == 0) && (home == nullptr || *home == 0)))
+        return;
+
+    try {
+        const fs::path share = data != nullptr && *data != 0 ? fs::path(data) : fs::path(home) / ".local" / "share";
+        const fs::path entry = share / "applications" / BLOB_STUDIO_DESKTOP_ID ".desktop";
+        const fs::path icon  = share / "icons" / "hicolor" / "192x192" / "apps" / BLOB_STUDIO_DESKTOP_ID ".png";
+        AppConfig     *app_config = wxGetApp().app_config;
+        if (!fs::exists(entry) && app_config->get("desktop_menu_entry_added") == "1")
+            return;
+
+        // A quoted Exec argument escapes these with a backslash, which the file's own syntax escapes again.
+        std::string exec;
+        for (const char c : fs::absolute(appimage).string()) {
+            if (c == '\\')
+                exec += "\\\\\\\\";
+            else if (c == '"' || c == '`' || c == '$')
+                exec += std::string("\\\\") + c;
+            else if (c == '%')
+                exec += "%%";
+            else
+                exec += c;
+        }
+        const std::string text = "[Desktop Entry]\n"
+                                 "Type=Application\n"
+                                 "Name=" SLIC3R_APP_NAME "\n"
+                                 "GenericName=3D Printing Software\n"
+                                 "Icon=" + icon.string() + "\n"
+                                 "Exec=\"" + exec + "\" %F\n"
+                                 "Terminal=false\n"
+                                 "MimeType=model/stl;application/vnd.ms-3mfdocument;application/prs.wavefront-obj;application/x-amf;\n"
+                                 "Categories=Graphics;3DGraphics;Engineering;\n"
+                                 "Keywords=3D;Printing;Blob;Slicer;gcode;stl;obj;\n"
+                                 "StartupNotify=false\n"
+                                 "StartupWMClass=" BLOB_STUDIO_DESKTOP_ID "\n";
+
+        fs::create_directories(icon.parent_path());
+        fs::copy_file(fs::path(resources_dir()) / "images" / "OrcaSlicer_192px.png", icon, fs::copy_options::overwrite_existing);
+
+        std::string old;
+        if (fs::exists(entry)) {
+            std::ifstream in(entry.string(), std::ios::binary);
+            old.assign(std::istreambuf_iterator<char>(in), {});
+        }
+        if (old != text) {
+            fs::create_directories(entry.parent_path());
+            std::ofstream out(entry.string(), std::ios::binary | std::ios::trunc);
+            out << text;
+            out.close();
+            if (!out)
+                throw std::runtime_error("cannot write " + entry.string());
+        }
+        app_config->set("desktop_menu_entry_added", "1");
+    } catch (const std::exception &e) {
+        BOOST_LOG_TRIVIAL(warning) << "Could not add Blob Studio to the desktop's menu: " << e.what();
+    }
+}
+
 void DesktopIntegrationDialog::undo_desktop_intgration()
 {
     const AppConfig *app_config = wxGetApp().app_config;

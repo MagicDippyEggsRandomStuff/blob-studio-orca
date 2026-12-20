@@ -33,6 +33,9 @@ public:
 	
 	static void perform_downloader_desktop_integration(std::string url_prefix);
 	static void undo_downloader_registration();
+	// Blob Studio: adds the AppImage to the desktop's menu the first time it runs, and points the entry at it again
+	// when the AppImage has moved. An entry the person deleted stays deleted.
+	static void update_menu_entry();
 private:
 
 };

@@ -5,6 +5,8 @@
 #define SLIC3R_APP_KEY "@SLIC3R_APP_KEY@"
 // Blob Studio: name of the folder its settings and profiles live in
 #define BLOB_STUDIO_DATA_KEY "BlobStudio"
+// What Linux desktops know the windows by: they take the icon from the desktop entry of this name.
+#define BLOB_STUDIO_DESKTOP_ID "com.blobstudio.BlobStudio"
 #define SLIC3R_VERSION "@SLIC3R_VERSION@"
 #define SoftFever_VERSION "@SoftFever_VERSION@"
 #define SLIC3R_BUILD_ID "@SLIC3R_BUILD_ID@"

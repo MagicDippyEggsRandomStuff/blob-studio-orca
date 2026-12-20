@@ -109,6 +109,29 @@ def steps(t: Test):
     def start_page():
         t.shot("home")
 
+    def menu_entry():
+        # The desktop takes the windows' icon from this entry, which has to name the AppImage that runs.
+        share = Path(os.environ["XDG_DATA_HOME"])
+        entry = (share / "applications" / "com.blobstudio.BlobStudio.desktop").read_text(encoding="utf-8")
+        lines = dict(line.split("=", 1) for line in entry.splitlines() if "=" in line)
+        assert lines["Exec"] == f'"{os.environ["APPIMAGE"]}" %F', entry
+        assert lines["StartupWMClass"] == "com.blobstudio.BlobStudio", entry
+        assert Path(lines["Icon"]).read_bytes().startswith(b"\x89PNG"), entry
+
+    def plugin():
+        fixture = ROOT / "tools/mcp/tests/plugins/mcp_web_fixture/mcp_web_fixture.py"
+        t.call("plugin_install_local", path=str(fixture), overwrite=True)
+        plugins = t.call("plugin_list")["plugins"]
+        mine = [p for p in plugins if p["name"] == "MCP Web Fixture"]
+        assert mine, json.dumps(plugins)[:800]
+        if not mine[0]["enabled"]:
+            t.call("plugin_enable", plugin=mine[0]["key"], enabled=True)
+        assert list((t.out / "data" / "orca_plugins").rglob("mcp_web_fixture.py")), "not in the app's own folder"
+        t.call("view_set", tab="plugin.mcp_web_fixture.MCP web fixture page")
+        t.shot("plugin-tab")
+        assert t.call("app_state")["tab"].startswith("plugin."), "the plugin's tab is not shown"
+        t.call("plugin_uninstall", plugin=mine[0]["key"])
+
     def toolbar_button():
         t.new_project()
         t.call("widget_click", target={"gltoolbar": "blobshape"})
@@ -179,6 +202,7 @@ def steps(t: Test):
         assert not dialogs, "the app showed: " + json.dumps(dialogs)[:400]
 
     yield "start page", start_page
+    yield "desktop menu entry", menu_entry
     yield "toolbar button", toolbar_button
     yield "settings pages", settings_pages
     yield "about box", about
@@ -187,6 +211,7 @@ def steps(t: Test):
     yield "spiky and smooth objects together", mixed_plate
     yield "save and reopen a project", reopen_project
     yield "too tall an object is refused", too_tall
+    yield "a plugin with its own tab", plugin
     yield "open G-code from OrcaSlicer", orca_gcode
 
 
@@ -197,6 +222,9 @@ def main() -> int:
     app, out = os.path.abspath(sys.argv[1]), Path(sys.argv[2]).resolve()
     out.mkdir(parents=True, exist_ok=True)
     datadir = out / "data"
+    # As the AppImage's runtime would set it; the path has a space as folders often do.
+    os.environ["APPIMAGE"] = str(out / "my apps" / "BlobStudio.AppImage")
+    os.environ["XDG_DATA_HOME"] = str(out / "share")
     subprocess.run([sys.executable, HARNESS, "launch", "--xvfb", "--bin", app, "--datadir", str(datadir),
                     "--vendor", "BBL", "--printer", PRINTER, "--width", "1600", "--height", "1000",
                     "--timeout", "240"], check=True, stdout=subprocess.DEVNULL)

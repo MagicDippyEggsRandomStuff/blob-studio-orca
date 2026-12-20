@@ -2753,6 +2753,11 @@ void GUI_App::init_app_config()
 	// Profiles for the alpha are stored into the PrusaSlicer-alpha directory to not mix with the current release.
     // Blob Studio keeps its own settings and profiles, apart from an OrcaSlicer install.
     SetAppName(BLOB_STUDIO_DATA_KEY);
+#ifdef __WXGTK3__
+    // Otherwise the program's file name, orca-slicer, which gives the windows OrcaSlicer's icon where that is installed.
+    SetClassName(BLOB_STUDIO_DESKTOP_ID);
+    g_set_prgname(BLOB_STUDIO_DESKTOP_ID);
+#endif
 //	SetAppName(SLIC3R_APP_KEY "-alpha");
 //  SetAppName(SLIC3R_APP_KEY "-beta");
 //	SetAppDisplayName(SLIC3R_APP_NAME);
@@ -3861,6 +3866,9 @@ bool GUI_App::on_init_inner()
         wxYield();
     }
     BOOST_LOG_TRIVIAL(info) << "create the main window";
+#ifdef __linux__
+    DesktopIntegrationDialog::update_menu_entry(); // before a window shows: its icon comes from there
+#endif
     mainframe = new MainFrame();
     // The first render can happen as soon as the frame is shown, before the queued
     // new_project() sets the same view.
