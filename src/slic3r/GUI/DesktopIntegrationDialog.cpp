@@ -462,8 +462,9 @@ void DesktopIntegrationDialog::update_menu_entry()
             return;
 
         // A quoted Exec argument escapes these with a backslash, which the file's own syntax escapes again.
-        std::string exec;
-        for (const char c : fs::absolute(appimage).string()) {
+        const std::string app_path = fs::absolute(appimage).string(); // a copy: string() refers into the temporary path
+        std::string       exec;
+        for (const char c : app_path) {
             if (c == '\\')
                 exec += "\\\\\\\\";
             else if (c == '"' || c == '`' || c == '$')
