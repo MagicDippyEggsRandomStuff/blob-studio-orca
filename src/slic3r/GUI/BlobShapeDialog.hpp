@@ -91,6 +91,7 @@ private:
     void                load(const Blob::ShapeSettings &s);
     void                apply_preset(int index);
     void                show_source();
+    void                enable_pattern();
     void                edit_as_formula();
 };
 

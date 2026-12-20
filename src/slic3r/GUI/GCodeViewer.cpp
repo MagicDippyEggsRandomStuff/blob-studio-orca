@@ -425,8 +425,23 @@ static std::string to_string(libvgcode::EMoveType type)
     }
 }
 
+// Blob Studio: blobs carry the roles of lines. Empty for other roles, and for a G-code file, which may hold lines.
+static std::string blob_role_name(libvgcode::EGCodeExtrusionRole role)
+{
+    if (wxGetApp().plater() == nullptr || wxGetApp().plater()->only_gcode_mode())
+        return {};
+    switch (role) {
+    case libvgcode::EGCodeExtrusionRole::ExternalPerimeter: return _u8L("Outline blobs");
+    case libvgcode::EGCodeExtrusionRole::InternalInfill:    return _u8L("Fill blobs");
+    case libvgcode::EGCodeExtrusionRole::OverhangPerimeter: return _u8L("Overhanging blobs");
+    default:                                                return {};
+    }
+}
+
 static std::string to_string(libvgcode::EGCodeExtrusionRole role)
 {
+    if (std::string blob_name = blob_role_name(role); !blob_name.empty())
+        return blob_name;
     switch (role)
     {                                                              // ORCA matched terms
     case libvgcode::EGCodeExtrusionRole::None:                     { return _u8L("Unknown"); }
@@ -5299,7 +5314,8 @@ void GCodeViewer::render_legend(float &legend_height, int canvas_width, int canv
         for (libvgcode::EGCodeExtrusionRole role : roles) {
             assert(static_cast<size_t>(role) < libvgcode::GCODE_EXTRUSION_ROLES_COUNT);
             if (static_cast<size_t>(role) < libvgcode::GCODE_EXTRUSION_ROLES_COUNT) {
-                labels.push_back(_u8L(ExtrusionEntity::role_to_string(convert(role))));
+                const std::string blob_name = blob_role_name(role);
+                labels.push_back(blob_name.empty() ? _u8L(ExtrusionEntity::role_to_string(convert(role))) : blob_name);
                 auto [time, percent] = role_time_and_percent(role);
                 times.push_back((time > 0.0f) ? short_time(get_time_dhms(time)) : "");
                 if (percent == 0) // ORCA remove % symbol from rows

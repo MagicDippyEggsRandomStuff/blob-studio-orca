@@ -1685,11 +1685,7 @@ void register_plate_tools(CommandCatalog& catalog)
         {"calib_vfa", L("VFA Calibration"), "param_speed", "vfa", CalibKind::VFA},
     };
     calibration.actions = json::array();
-    for (const CalibrationMenuItem& item : calibration_menu_items)
-        calibration.actions.push_back(NativeCommands::action(item.key, item.title, L("Calibration"), item.icon, {{"test", item.test}},
-                                                             std::string("Open the ") + item.title +
-                                                                 " dialog; calibration_generate_test with the test's parameters, or "
-                                                                 "silent, runs it with no dialog."));
+    // Blob Studio: not offered in the Speed Dial; the tests print lines, which can't be printed here.
     catalog.add(NativeCommands::with_person_form(std::move(calibration), [](const json& action_args) {
         const std::string test = action_args.at("test");
         for (const CalibrationMenuItem& item : calibration_menu_items)

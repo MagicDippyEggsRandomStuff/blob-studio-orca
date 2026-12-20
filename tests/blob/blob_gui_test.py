@@ -88,6 +88,8 @@ class Test:
         text = path.read_text(encoding="utf-8", errors="replace")
         self.call("view_set", tab="preview", camera="iso")
         self.shot(name + "-preview")
+        self.call("view_set", look_at=[128, 128, 30], zoom=9)
+        self.shot(name + "-close", "canvas")
         blobs, layers, problems = check_gcode(text, A1_AREA, A1_HEIGHT)
         assert not problems, f"{blobs} blobs on {layers} layers: " + "; ".join(problems[:4])
         return text, f"{blobs} blobs on {layers} layers"

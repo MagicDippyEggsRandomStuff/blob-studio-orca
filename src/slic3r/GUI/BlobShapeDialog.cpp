@@ -519,6 +519,10 @@ BlobShapeDialog::BlobShapeDialog(wxWindow *parent)
         show_source();
         e.Skip();
     });
+    m_section->Bind(wxEVT_COMBOBOX, [this](wxCommandEvent &e) {
+        enable_pattern();
+        e.Skip();
+    });
     m_height->GetTextCtrl()->Bind(wxEVT_TEXT, [this](wxCommandEvent &e) {
         m_profile->set_height(std::max(read_number(m_height, 80.), 1.));
         e.Skip();
@@ -576,6 +580,17 @@ void BlobShapeDialog::load(const Blob::ShapeSettings &s)
     m_R->GetTextCtrl()->SetValue(number_text(s.R));
     m_height->GetTextCtrl()->SetValue(number_text(s.height));
     m_twist->GetTextCtrl()->SetValue(number_text(s.twist));
+    enable_pattern();
+}
+
+// A round cross-section has no pattern to set, and a polygon's depth follows from its sides.
+void BlobShapeDialog::enable_pattern()
+{
+    const Blob::Section section   = sections()[size_t(std::max(m_section->GetSelection(), 0))].first;
+    const bool          patterned = section != Blob::Section::Round;
+    m_section_n->Enable(patterned);
+    m_section_depth->Enable(patterned && section != Blob::Section::Polygon);
+    m_pattern_spiral->Enable(patterned);
 }
 
 void BlobShapeDialog::apply_preset(int index)
