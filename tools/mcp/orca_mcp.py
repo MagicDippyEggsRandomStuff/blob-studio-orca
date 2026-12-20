@@ -102,7 +102,7 @@ def default_datadir(exe=None):
         base = os.path.join(os.path.expanduser("~"), "Library", "Application Support")
     else:
         base = os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config")
-    return os.path.join(base, "OrcaSlicer")
+    return os.path.join(base, "BlobStudio")
 
 
 class OrcaMcp:
