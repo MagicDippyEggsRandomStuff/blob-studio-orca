@@ -8390,6 +8390,9 @@ void GLCanvas3D::_switch_toolbars_icon_filename()
         item = m_main_toolbar.get_item("add");
         item->set_icon_filename(m_is_dark ? "toolbar_open_dark.svg" : "toolbar_open.svg");
 
+        item = m_main_toolbar.get_item("blobshape");
+        item->set_icon_filename(m_is_dark ? "toolbar_blob_shape_dark.svg" : "toolbar_blob_shape.svg");
+
         item = m_main_toolbar.get_item("addplate");
         item->set_icon_filename(m_is_dark ? "toolbar_add_plate_dark.svg" : "toolbar_add_plate.svg");
 
@@ -8550,6 +8553,14 @@ bool GLCanvas3D::_init_main_toolbar()
     item.sprite_id = 0;
     item.left.action_callback = [this]() { if (m_canvas != nullptr) wxPostEvent(m_canvas, SimpleEvent(EVT_GLTOOLBAR_ADD)); };
     item.enabling_callback = []()->bool {return wxGetApp().plater()->can_add_model(); };
+    if (!m_main_toolbar.add_item(item))
+        return false;
+
+    item.name = "blobshape";
+    item.icon_filename = m_is_dark ? "toolbar_blob_shape_dark.svg" : "toolbar_blob_shape.svg";
+    item.tooltip = _u8L("Add blob shape");
+    item.sprite_id++;
+    item.left.action_callback = [this]() { if (m_canvas != nullptr) wxPostEvent(m_canvas, SimpleEvent(EVT_GLTOOLBAR_BLOB_SHAPE)); };
     if (!m_main_toolbar.add_item(item))
         return false;
 

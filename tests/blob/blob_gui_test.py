@@ -107,6 +107,14 @@ def steps(t: Test):
     def start_page():
         t.shot("home")
 
+    def toolbar_button():
+        t.new_project()
+        t.call("widget_click", target={"gltoolbar": "blobshape"})
+        t.call("app_wait", **{"for": "dialog", "timeout_s": 20})
+        dialogs = t.call("app_state").get("dialogs")
+        assert dialogs and dialogs[0]["title"] == SHAPE_DIALOG, json.dumps(dialogs)[:400]
+        t.close_dialogs()
+
     def settings_pages():
         t.new_project()
         for page in ("Blobs", "Fill", "Motion"):
@@ -153,8 +161,11 @@ def steps(t: Test):
         t.new_project()
         t.call("project_open", path=str(path), discard_changes=True)
         t.shot("orca-gcode")
+        dialogs = t.call("app_state").get("dialogs")
+        assert not dialogs, "the app showed: " + json.dumps(dialogs)[:400]
 
     yield "start page", start_page
+    yield "toolbar button", toolbar_button
     yield "settings pages", settings_pages
     yield "about box", about
     for i, name in enumerate(preset_names()):

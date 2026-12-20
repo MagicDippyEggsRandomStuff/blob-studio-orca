@@ -58,10 +58,20 @@ TEST_CASE("ToolbarLayout serialises stock as empty", "[ToolbarLayout]")
     CHECK(serialize_toolbar_layout(stock_toolbar_layout()).empty());
 }
 
+TEST_CASE("ToolbarLayout hides what blobs ignore until it is shown", "[ToolbarLayout]")
+{
+    ToolbarLayout l = stock_toolbar_layout();
+    CHECK(l.gizmos.hidden.count("seam") == 1);
+    // A layout saved for another reason keeps them hidden.
+    CHECK(parse_toolbar_layout(R"({"version":1,"main":["addplate","add"]})").gizmos.hidden == l.gizmos.hidden);
+    l.gizmos.hidden.clear();
+    CHECK(parse_toolbar_layout(serialize_toolbar_layout(l)) == l);
+}
+
 TEST_CASE("ToolbarLayout round-trips a change and writes only differing parts", "[ToolbarLayout]")
 {
     ToolbarLayout l = stock_toolbar_layout();
-    l.gizmos.hidden.insert("brim_ears");
+    l.gizmos.hidden = {"brim_ears"};
     const nlohmann::json j = nlohmann::json::parse(serialize_toolbar_layout(l));
     CHECK(j["version"] == 1);
     CHECK(!j.contains("main"));
@@ -341,13 +351,13 @@ TEST_CASE("Main toolbar groups: grouping, moving and leaving work on the main or
 {
     ToolbarLayout l = stock_toolbar_layout();
     REQUIRE(group_icons(l, {"more", "orient", "fewer"}, "M"));
-    CHECK(l.main.order == Order{"add", "addplate", "orient", "more", "fewer", "arrange", "|", "splitobjects", "splitvolumes", "layersediting"});
+    CHECK(l.main.order == Order{"add", "blobshape", "addplate", "orient", "more", "fewer", "arrange", "|", "splitobjects", "splitvolumes", "layersediting"});
     CHECK(l.gizmos.order == stock_gizmo_bar_ids());
-    CHECK(toolbar_rows(l, l.main)[2] == header(0));
+    CHECK(toolbar_rows(l, l.main)[3] == header(0));
     CHECK(toolbar_rows(l, l.gizmos).size() == stock_gizmo_bar_ids().size());
 
     REQUIRE(move_toolbar_row(l, header(0), -1));
-    CHECK(l.main.order == Order{"add", "orient", "more", "fewer", "addplate", "arrange", "|", "splitobjects", "splitvolumes", "layersediting"});
+    CHECK(l.main.order == Order{"add", "blobshape", "orient", "more", "fewer", "addplate", "arrange", "|", "splitobjects", "splitvolumes", "layersediting"});
     REQUIRE(remove_from_group(l, 0, {"fewer"}));
     CHECK(l.groups[0].members == Order{"orient", "more"});
     REQUIRE(add_to_group(l, 0, {"arrange"}));

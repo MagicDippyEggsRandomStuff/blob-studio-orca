@@ -49,11 +49,25 @@ nlohmann::json hidden_in_order(const ToolbarGroupLayout& group)
     return out;
 }
 
-void write_group(nlohmann::json& out, const ToolbarGroupLayout& group, const std::vector<std::string>& stock, const char* order_key, const char* hidden_key)
+// Blob Studio: hidden until Customize Toolbar shows them, as they change nothing in a blob print.
+const std::vector<std::string>& stock_gizmos_hidden()
+{
+    static const std::vector<std::string> ids{"fdm_supports", "seam", "fuzzy_skin", "brim_ears"};
+    return ids;
+}
+
+// The saved hidden ids; the stock ones when the group's hidden ids were never changed.
+std::vector<std::string> read_hidden(const nlohmann::json& object, const char* key, const std::vector<std::string>& stock_hidden)
+{
+    return object.contains(key) ? read_string_array(object, key) : stock_hidden;
+}
+
+void write_group(nlohmann::json& out, const ToolbarGroupLayout& group, const std::vector<std::string>& stock,
+                 const std::vector<std::string>& stock_hidden, const char* order_key, const char* hidden_key)
 {
     if (group.order != stock)
         out[order_key] = group.order;
-    if (!group.hidden.empty())
+    if (group.hidden != std::set<std::string>(stock_hidden.begin(), stock_hidden.end()))
         out[hidden_key] = hidden_in_order(group);
 }
 
@@ -61,7 +75,7 @@ void write_group(nlohmann::json& out, const ToolbarGroupLayout& group, const std
 
 const std::vector<std::string>& stock_main_toolbar_ids()
 {
-    static const std::vector<std::string> ids{"add", "addplate", "orient", "arrange", TOOLBAR_SEPARATOR_ID,
+    static const std::vector<std::string> ids{"add", "blobshape", "addplate", "orient", "arrange", TOOLBAR_SEPARATOR_ID,
                                               "more", "fewer", "splitobjects", "splitvolumes", "layersediting"};
     return ids;
 }
@@ -121,6 +135,7 @@ ToolbarLayout stock_toolbar_layout()
     ToolbarLayout layout;
     layout.main.order   = stock_main_toolbar_ids();
     layout.gizmos.order = stock_gizmo_bar_ids();
+    layout.gizmos.hidden.insert(stock_gizmos_hidden().begin(), stock_gizmos_hidden().end());
     return layout;
 }
 
@@ -135,7 +150,7 @@ ToolbarLayout parse_toolbar_layout(const std::string& value)
     if (version != parsed.end() && version->is_number_integer() && version->get<int>() >= 1)
         layout.version = version->get<int>();
     layout.main   = merge_toolbar_group(stock_main_toolbar_ids(), read_string_array(parsed, KEY_MAIN), read_string_array(parsed, KEY_MAIN_HIDDEN));
-    layout.gizmos = merge_toolbar_group(stock_gizmo_bar_ids(), read_string_array(parsed, KEY_GIZMOS), read_string_array(parsed, KEY_GIZMOS_HIDDEN));
+    layout.gizmos = merge_toolbar_group(stock_gizmo_bar_ids(), read_string_array(parsed, KEY_GIZMOS), read_hidden(parsed, KEY_GIZMOS_HIDDEN, stock_gizmos_hidden()));
 
     const auto groups = parsed.find(KEY_GROUPS);
     const bool groups_known = groups != parsed.end() && groups->is_array();
@@ -160,8 +175,8 @@ ToolbarLayout parse_toolbar_layout(const std::string& value)
 std::string serialize_toolbar_layout(const ToolbarLayout& layout)
 {
     nlohmann::json out = nlohmann::json::object();
-    write_group(out, layout.main, stock_main_toolbar_ids(), KEY_MAIN, KEY_MAIN_HIDDEN);
-    write_group(out, layout.gizmos, stock_gizmo_bar_ids(), KEY_GIZMOS, KEY_GIZMOS_HIDDEN);
+    write_group(out, layout.main, stock_main_toolbar_ids(), {}, KEY_MAIN, KEY_MAIN_HIDDEN);
+    write_group(out, layout.gizmos, stock_gizmo_bar_ids(), stock_gizmos_hidden(), KEY_GIZMOS, KEY_GIZMOS_HIDDEN);
     if (!layout.groups.empty() || !layout.other_groups.empty()) {
         nlohmann::json groups = nlohmann::json::array();
         for (const ToolbarIconGroup& group : layout.groups)
